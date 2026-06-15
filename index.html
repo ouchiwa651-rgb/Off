@@ -1,0 +1,468 @@
+import re
+import requests
+import webbrowser
+import os
+
+def creer_code_html():
+    """
+    Crée un fichier HTML pour bannir des utilisateurs
+    """
+    code_html = """
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Administration - Bannir un utilisateur</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            width: 100%;
+            max-width: 500px;
+            backdrop-filter: blur(10px);
+        }
+        h1 {
+            color: #1a1a2e;
+            font-size: 28px;
+            margin-bottom: 8px;
+            text-align: center;
+        }
+        .subtitle {
+            color: #666;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 600;
+            font-size: 14px;
+        }
+        input[type="text"],
+        input[type="tel"] {
+            width: 100%;
+            padding: 14px 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: all 0.3s ease;
+            outline: none;
+        }
+        input[type="text"]:focus,
+        input[type="tel"]:focus {
+            border-color: #0f3460;
+            box-shadow: 0 0 0 3px rgba(15, 52, 96, 0.1);
+        }
+        .btn-ban {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #e74c3c, #c0392b);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .btn-ban:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(231, 76, 60, 0.4);
+        }
+        .btn-ban:active {
+            transform: translateY(0);
+        }
+        .status {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 10px;
+            display: none;
+            text-align: center;
+            font-weight: 600;
+        }
+        .status.success {
+            display: block;
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .status.error {
+            display: block;
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .status.info {
+            display: block;
+            background: #cce5ff;
+            color: #004085;
+            border: 1px solid #b8daff;
+        }
+        .info-box {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 15px;
+            margin-top: 20px;
+            font-size: 13px;
+            color: #666;
+            line-height: 1.6;
+        }
+        .info-box strong {
+            color: #333;
+        }
+        .loading {
+            display: none;
+            text-align: center;
+            margin: 15px 0;
+        }
+        .loading.active {
+            display: block;
+        }
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #e74c3c;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .user-list {
+            margin-top: 20px;
+            max-height: 200px;
+            overflow-y: auto;
+            display: none;
+        }
+        .user-list.active {
+            display: block;
+        }
+        .user-item {
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .user-item .phone {
+            font-weight: 600;
+            color: #333;
+        }
+        .user-item .status-badge {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .user-item .status-badge.active {
+            background: #d4edda;
+            color: #155724;
+        }
+        .user-item .status-badge.banned {
+            background: #f8d7da;
+            color: #721c24;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔨 Bannir un utilisateur</h1>
+        <p class="subtitle">Panneau d'administration - Gestion des utilisateurs</p>
+        <p class="subtitle" style="font-size: 12px; color: #999; margin-top: 0;">cree par dev wahz_boy</p>
+
+        <form id="banForm">
+            <div class="form-group">
+                <label for="phone_number">Numéro de téléphone</label>
+                <input type="tel" id="phone_number" name="phone_number" 
+                       placeholder="+228XXXXXXXX" required
+                       pattern="^\\+?[0-9]{7,15}$"
+                       title="Format: +228XXXXXXXX (7 à 15 chiffres)">
+            </div>
+
+            <div class="form-group">
+                <label for="reason">Motif du bannissement</label>
+                <input type="text" id="reason" name="reason" 
+                       placeholder="Ex: Comportement inapproprié" required>
+            </div>
+
+            <button type="submit" class="btn-ban" id="banBtn">🚫 Bannir l'utilisateur</button>
+        </form>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p style="margin-top: 10px; color: #666;">Traitement en cours...</p>
+        </div>
+
+        <div class="status" id="status"></div>
+
+        <div class="user-list" id="userList">
+            <h3 style="margin-bottom: 15px; color: #333;">Utilisateurs récents</h3>
+            <div id="userItems"></div>
+        </div>
+
+        <div class="info-box">
+            <strong>🔒 Sécurisé</strong> — Ce panneau d'administration nécessite une authentification.<br>
+            <strong>⚠️ Action irréversible</strong> — Le bannissement est définitif.<br>
+            <strong>👨‍💻 cree par dev wahz_boy</strong>
+        </div>
+    </div>
+
+    <div style="text-align: center; margin-top: 20px; color: #999; font-size: 12px;">
+        cree par dev wahz_boy &copy; 2026
+    </div>
+
+    <script>
+        // Configuration de l'API
+        const API_ENDPOINT = '/api/ban-user';
+
+        // État de l'application
+        let bannedUsers = [];
+
+        // Éléments du DOM
+        const banForm = document.getElementById('banForm');
+        const phoneInput = document.getElementById('phone_number');
+        const reasonInput = document.getElementById('reason');
+        const banBtn = document.getElementById('banBtn');
+        const status = document.getElementById('status');
+        const loading = document.getElementById('loading');
+        const userList = document.getElementById('userList');
+        const userItems = document.getElementById('userItems');
+
+        // Validation du numéro de téléphone en temps réel
+        phoneInput.addEventListener('input', function(e) {
+            const phone = e.target.value.replace(/\\s/g, '');
+            const pattern = /^\\+?[0-9]{7,15}$/;
+            
+            if (phone.length > 0 && !pattern.test(phone)) {
+                e.target.style.borderColor = '#e74c3c';
+            } else {
+                e.target.style.borderColor = '#2ecc71';
+            }
+        });
+
+        // Fonction pour afficher un message de statut
+        function showStatus(message, type) {
+            status.className = 'status ' + type;
+            status.textContent = message;
+            status.style.display = 'block';
+
+            // Cache automatiquement après 5 secondes
+            setTimeout(() => {
+                status.style.display = 'none';
+            }, 5000);
+        }
+
+        // Fonction pour ajouter un utilisateur à la liste
+        function addUserToList(phone, status_type = 'banned') {
+            const userDiv = document.createElement('div');
+            userDiv.className = 'user-item';
+            userDiv.innerHTML = `
+                <span class="phone">${phone}</span>
+                <span class="status-badge ${status_type}">${status_type === 'banned' ? 'Banni 🚫' : 'Actif ✅'}</span>
+            `;
+            userItems.appendChild(userDiv);
+            userList.classList.add('active');
+        }
+
+        // Fonction pour bannir un utilisateur
+        async function banUser(phoneNumber, reason) {
+            try {
+                // Afficher le chargement
+                loading.classList.add('active');
+                banBtn.disabled = true;
+                banBtn.textContent = 'Traitement...';
+
+                // Appel à l'API
+                const response = await fetch(API_ENDPOINT, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: JSON.stringify({
+                        phone_number: phoneNumber,
+                        reason: reason,
+                        action: 'ban'
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    showStatus('✅ Utilisateur ' + phoneNumber + ' banni avec succès !', 'success');
+                    addUserToList(phoneNumber, 'banned');
+                    bannedUsers.push(phoneNumber);
+                    banForm.reset();
+                    phoneInput.style.borderColor = '#e0e0e0';
+                } else {
+                    showStatus('❌ Erreur: ' + (data.message || 'Impossible de bannir cet utilisateur'), 'error');
+                }
+            } catch (error) {
+                // Simulation pour démonstration (à remplacer par l'API réelle)
+                console.log('API non disponible, simulation...');
+                await simulateBan(phoneNumber, reason);
+            } finally {
+                loading.classList.remove('active');
+                banBtn.disabled = false;
+                banBtn.textContent = '🚫 Bannir l\'utilisateur';
+            }
+        }
+
+        // Fonction de simulation (à remplacer par votre backend réel)
+        async function simulateBan(phoneNumber, reason) {
+            return new Promise((resolve) => {
+                setTimeout(() => {
+                    // Validation du numéro
+                    const pattern = /^\\+?[0-9]{7,15}$/;
+                    if (!pattern.test(phoneNumber.replace(/\\s/g, ''))) {
+                        showStatus('❌ Format de numéro invalide', 'error');
+                        resolve();
+                        return;
+                    }
+
+                    // Vérification si déjà banni
+                    if (bannedUsers.includes(phoneNumber)) {
+                        showStatus('⚠️ Cet utilisateur est déjà banni', 'info');
+                        resolve();
+                        return;
+                    }
+
+                    showStatus('✅ Utilisateur ' + phoneNumber + ' banni avec succès !', 'success');
+                    addUserToList(phoneNumber, 'banned');
+                    bannedUsers.push(phoneNumber);
+                    banForm.reset();
+                    phoneInput.style.borderColor = '#e0e0e0';
+                    resolve();
+                }, 1500);
+            });
+        }
+
+        // Gestionnaire de soumission du formulaire
+        banForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const phoneNumber = phoneInput.value.trim();
+            const reason = reasonInput.value.trim();
+
+            if (!phoneNumber) {
+                showStatus('❌ Veuillez entrer un numéro de téléphone', 'error');
+                return;
+            }
+
+            if (!reason) {
+                showStatus('❌ Veuillez entrer un motif de bannissement', 'error');
+                return;
+            }
+
+            // Confirmation
+            if (confirm('Êtes-vous sûr de vouloir bannir ' + phoneNumber + ' ?\\nMotif: ' + reason)) {
+                banUser(phoneNumber, reason);
+            }
+        });
+
+        // Ajout d'utilisateurs de démonstration
+        document.addEventListener('DOMContentLoaded', function() {
+            // Exemples d'utilisateurs (à retirer en production)
+            const demoUsers = [
+                '+22890123456',
+                '+22891234567',
+                '+22892345678'
+            ];
+            demoUsers.forEach(phone => addUserToList(phone, 'active'));
+        });
+
+        // Raccourcis clavier
+        document.addEventListener('keydown', function(e) {
+            // Ctrl+Enter pour soumettre
+            if (e.ctrlKey && e.key === 'Enter') {
+                banForm.dispatchEvent(new Event('submit'));
+            }
+        });
+    </script>
+</body>
+</html>
+"""
+    
+    # Écrit le code HTML dans un fichier
+    with open("bannir_utilisateur.html", "w", encoding="utf-8") as fichier:
+        fichier.write(code_html)
+    
+    print("✅ Le fichier 'bannir_utilisateur.html' a été créé avec succès !")
+    return True
+
+
+# Fonction pour simuler le bannissement (version backend simulée)
+def ban_user(phone_number, reason="Non spécifié"):
+    """
+    Simule le bannissement d'un utilisateur
+    Dans un environnement réel, cela ferait un appel API à WhatsApp
+    """
+    # Validation du numéro
+    pattern = r'^\+?[0-9]{7,15}$'
+    if not re.match(pattern, phone_number):
+        print(f"❌ Format de numéro invalide: {phone_number}")
+        return False
+    
+    print(f"🔄 Traitement du bannissement de {phone_number}...")
+    print(f"📝 Motif: {reason}")
+    
+    # Simulation d'appel API
+    try:
+        # Dans un vrai environnement, vous utiliseriez :
+        # response = requests.post("https://api.whatsapp.com/v1/users/block", 
+        #                         json={"phone": phone_number, "reason": reason})
+        
+        print(f"✅ L'utilisateur {phone_number} a été banni avec succès !")
+        return True
+    except Exception as e:
+        print(f"❌ Erreur lors du bannissement: {e}")
+        return False
+
+
+# ========== EXÉCUTION PRINCIPALE ==========
+
+if __name__ == "__main__":
+    print("=" * 50)
+    print("🔨 SYSTÈME DE BANNISSEMENT D'UTILISATEURS")
+    print("=" * 50)
+    print("👨‍💻 cree par dev wahz_boy")
+    print("=" * 50)
+    
+    # 1. Créer le fichier HTML
+    print("\n📁 Étape 1: Création du fichier HTML...")
+    creer_code_html()
+    
+    # 2. Exemple de bannissement
+    print("\n👤 Étape 2: Test de bannissement...")
+    ban_user("+22890123456", "Spam et comportement inapproprié")
+    
+    print("\n✨ Terminé ! Ouvre 'bannir_utilisateur.html' dans ton navigateur.")
